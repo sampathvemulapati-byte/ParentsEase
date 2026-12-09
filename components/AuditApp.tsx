@@ -5,6 +5,7 @@ import { api, compressImage, extractFrames, fileUrl, makeSaver, uploadImage } fr
 import { emptyRoom, presetFor, readMobility, SEV_LABEL, SEV_ORDER } from "@/lib/domain";
 import type { Audit, MediaItem, Role, Room } from "@/lib/types";
 import Shot from "./Shot";
+import { HOME_TYPES, TOILET_TYPES } from "@/lib/india";
 
 type Step = 0 | 1 | 2 | 3;
 const STEPS = ["Visit details", "Mobility tests", "Rooms", "Analyse and send"];
@@ -116,12 +117,29 @@ function Details({ a, update, next }: { a: Audit; update: Up; next: () => void }
           <label className="f">Area<input id="home-area" type="text" value={a.home.area} onChange={t((d, v) => (d.home.area = v))} /></label>
           <label className="f">Home type
             <select id="home-type" value={a.home.type} onChange={t((d, v) => (d.home.type = v))}>
-              <option value="">Choose</option><option>Apartment</option><option>Independent house</option><option>Villa</option><option>Row house</option>
+              <option value="">Choose</option>
+              {HOME_TYPES.map((h) => <option key={h.key} value={h.key}>{h.label}</option>)}
+              {a.home.type && !HOME_TYPES.some((h) => h.key === a.home.type) && <option value={a.home.type}>{a.home.type}</option>}
             </select>
           </label>
           <label className="f">Floor and lift<input id="home-floor" type="text" value={a.home.floor} onChange={t((d, v) => (d.home.floor = v))} placeholder="e.g. 3rd floor, lift" /></label>
           <label className="f">Field expert<input id="auditor" type="text" value={a.auditor} onChange={t((d, v) => (d.auditor = v))} /></label>
           <label className="f">Visit date<input id="visit-date" type="date" value={a.visitDate} onChange={t((d, v) => (d.visitDate = v))} /></label>
+        </div>
+        <div className="stack" style={{ gap: 6 }}>
+          <b className="small">Toilets in this home (tick all that are there)</b>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }}>
+            {TOILET_TYPES.map((tt) => (
+              <label key={tt.key} className="check small">
+                <input type="checkbox" id={`toilet-${tt.key}`} checked={(a.home.toilets || []).includes(tt.key)}
+                  onChange={(e) => update((d) => {
+                    const cur = new Set(d.home.toilets || []);
+                    if (e.target.checked) cur.add(tt.key); else cur.delete(tt.key);
+                    d.home.toilets = [...cur];
+                  })} /> {tt.label}
+              </label>
+            ))}
+          </div>
         </div>
       </div>
       <div className="panel stack" style={{ background: a.consent ? "var(--brand-soft)" : "var(--med-soft)" }}>

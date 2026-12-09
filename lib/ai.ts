@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "./store";
 import { presetFor, readMobility, visibleFindings } from "./domain";
-import type { Audit, Catalog, Finding, Room, Severity, Summary } from "./types";
+import type { Audit, Catalog, Finding, Lesson, Room, Severity, Summary } from "./types";
+import { EVIDENCE_LINE, HOME_TYPES, ROOM_INDIA, homeTypeNotes, toiletNotes } from "./india";
 import { newId } from "./auth";
 
 const MODEL = () => process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
@@ -27,8 +28,16 @@ Rules:
 - For each hazard give the index of the one image that shows it best and an approximate point on that image (x and y from 0 to 1, from the top-left), or null if it cannot be pointed to.
 - Write for a worried son or daughter: plain English, short sentences, no jargon.`;
 
-function roomPrompt(a: Audit, room: Room, cat: Catalog, imageList: string) {
+function lessonsFor(lessons: Lesson[], roomKey: string) {
+  const rel = lessons.filter((l) => l.active && (l.roomKey === roomKey || l.roomKey === null));
+  return rel.slice(-25).map((l) => `- ${l.text}`).join("\n");
+}
+
+function roomPrompt(a: Audit, room: Room, cat: Catalog, imageList: string, lessons: Lesson[]) {
   const preset = presetFor(room.key);
+  const home = homeTypeNotes(a.home.type);
+  const toilets = room.key === "bathroom" || /bath|toilet|wc/i.test(room.label) ? toiletNotes(a.home.toilets || []) : "";
+  const learned = lessonsFor(lessons, room.key);
   const mob = readMobility(a)
     .map((m) => `- ${m.label}: ${m.detail}`)
     .join("\n");
@@ -42,9 +51,17 @@ Walking aid: ${a.mobility.walkingAid || "none mentioned"}. Vision: ${a.mobility.
 Mobility tests:
 ${mob || "- not done"}
 
+THE HOME
+Type: ${HOME_TYPES.find((h) => h.key === a.home.type)?.label || a.home.type || "not given"}. Floor: ${a.home.floor || "not given"}. Area: ${a.home.area || "not given"}.
+${home ? `What is typical in this kind of Indian home: ${home}` : ""}
+${toilets ? `Toilet types in this home, and what to watch for:\n${toilets}` : ""}
+${EVIDENCE_LINE}
+
 THE ROOM: ${room.label}
 What to check here: ${preset?.checks || "general fall hazards"}.
+Indian-home specifics for this room: ${ROOM_INDIA[room.key] || ROOM_INDIA[preset?.key || ""] || "use the general checks"}.
 Field expert's notes: ${room.notes || "none"}
+${learned ? `\nLESSONS FROM OUR OCCUPATIONAL THERAPISTS' PAST CORRECTIONS (follow these):\n${learned}\n` : ""}
 
 IMAGES (in order, index starts at 0):
 ${imageList}
@@ -75,7 +92,7 @@ function parseJSON<T>(text: string): T {
 const sevOk = (s: any): Severity => (s === "high" || s === "medium" || s === "low" ? s : "medium");
 const clamp01 = (n: any) => (typeof n === "number" && isFinite(n) ? Math.min(1, Math.max(0, n)) : null);
 
-export async function analyseRoom(a: Audit, room: Room, cat: Catalog): Promise<Pick<Room, "findings" | "goodPoints" | "aiNote">> {
+export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: Lesson[] = []): Promise<Pick<Room, "findings" | "goodPoints" | "aiNote">> {
   const media = room.media.slice(0, MAX_IMAGES);
   if (!media.length && !room.notes.trim()) {
     return { findings: [], goodPoints: [], aiNote: "No photos or notes for this room yet." };
@@ -116,7 +133,7 @@ export async function analyseRoom(a: Audit, room: Room, cat: Catalog): Promise<P
     lines.push(`${blocks.length - 1}: ${d.kind === "frame" ? `screenshot from a video at ${Math.round(d.t || 0)} s` : "photo"}${d.caption ? ` – ${d.caption}` : ""}`);
   }
   const indexToMedia = media.filter((_, i) => i < blocks.length);
-  blocks.push({ type: "text", text: roomPrompt(a, room, cat, lines.join("\n") || "none") });
+  blocks.push({ type: "text", text: roomPrompt(a, room, cat, lines.join("\n") || "none", lessons) });
 
   const res = await client().messages.create({
     model: MODEL(),
@@ -141,6 +158,8 @@ export async function analyseRoom(a: Audit, room: Room, cat: Catalog): Promise<P
       fix: String(x.fix || "").slice(0, 600),
       productIds: (Array.isArray(x.productIds) ? x.productIds : []).map(String).filter((id: string) => ids.has(id)),
       source: "ai",
+      aiTitle: String(x.title || "Hazard").slice(0, 140),
+      aiSeverity: sevOk(x.severity),
     };
   });
   return {

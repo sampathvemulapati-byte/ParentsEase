@@ -140,6 +140,10 @@ export default function ReviewApp({ id }: { id: string }) {
             <label className="f">Registration no.<input id="ot-reg" type="text" value={a.review.otRegistration} onChange={(e) => update((d) => (d.review.otRegistration = e.target.value))} placeholder="AIOTA / council number" /></label>
           </div>
           <label className="f">Note from the OT to the family<textarea id="ot-notes" value={a.review.notes} onChange={(e) => update((d) => (d.review.notes = e.target.value))} /></label>
+          <label className="f">Teach the AI (optional, not shown to the family)
+            <textarea id="ot-lesson" value={a.review.lessonNote || ""} onChange={(e) => update((d) => (d.review.lessonNote = e.target.value))} placeholder="One tip per line, e.g. In old Bengaluru houses, always check the step down into the bathroom." />
+            <span className="small muted">When you sign off, your edits, removals and added hazards are also saved as lessons, so the AI does better on the next home.</span>
+          </label>
         </fieldset>
         {!approved ? (
           <div className="row">
@@ -222,7 +226,7 @@ function RoomReview({ a, room, cat, update }: { a: Audit; room: Room; cat: Catal
                 <span className="pill st-draft">{f.source === "ai" ? "From AI" : "Added by OT"}</span>
                 <span className="grow" />
                 <button type="button" className="btn quiet small" onClick={() => edit(f.id, (ff) => (ff.hidden = !ff.hidden), 0)}>{f.hidden ? "Show" : "Hide"}</button>
-                <button type="button" className="btn quiet small" style={{ color: "var(--high)" }} onClick={() => update((d) => { const r = d.rooms.find((x) => x.key === room.key)!; r.findings = r.findings.filter((x) => x.id !== f.id); }, 0)}>Delete</button>
+                <button type="button" className="btn quiet small" style={{ color: "var(--high)" }} onClick={() => update((d) => { const r = d.rooms.find((x) => x.key === room.key)!; r.findings = r.findings.filter((x) => x.id !== f.id); if (f.source === "ai") d.review.rejected = [...(d.review.rejected || []), { roomKey: room.key, title: f.aiTitle || f.title }].slice(-100); }, 0)}>Delete</button>
               </div>
               <input type="text" value={f.title} onChange={(e) => edit(f.id, (ff) => (ff.title = e.target.value))} style={{ fontWeight: 700 }} />
               <label className="f small">Why it matters<textarea value={f.why} onChange={(e) => edit(f.id, (ff) => (ff.why = e.target.value))} /></label>

@@ -23,6 +23,8 @@ export interface Finding {
   productIds: string[];
   source: "ai" | "ot";
   hidden?: boolean;
+  aiTitle?: string; // what the AI first said, to learn from OT changes
+  aiSeverity?: Severity;
 }
 
 export interface Room {
@@ -66,6 +68,8 @@ export interface Review {
   otRegistration: string;
   notes: string;
   approvedAt?: string;
+  lessonNote?: string; // OT's advice for future audits
+  rejected?: { roomKey: string; title: string }[]; // AI findings the OT deleted
 }
 
 export interface Audit {
@@ -81,7 +85,7 @@ export interface Audit {
     conditions: string;
   };
   family: { name: string; phone: string; relation: string };
-  home: { area: string; type: string; floor: string };
+  home: { area: string; type: string; floor: string; toilets?: string[] };
   auditor: string;
   visitDate: string;
   consent: boolean;
@@ -123,4 +127,14 @@ export interface Catalog {
   products: Product[];
   kits: Kit[];
   updatedAt: string;
+}
+
+export interface Lesson {
+  id: string;
+  roomKey: string | null; // null = applies to every room
+  text: string;
+  kind: "removed" | "severity" | "added" | "note";
+  auditId: string;
+  createdAt: string;
+  active: boolean;
 }

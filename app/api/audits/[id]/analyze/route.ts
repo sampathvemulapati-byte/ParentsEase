@@ -1,4 +1,4 @@
-import { getAudit, getCatalog, saveAudit } from "@/lib/audits";
+import { getAudit, getCatalog, getLessons, saveAudit } from "@/lib/audits";
 import { analyseRoom } from "@/lib/ai";
 import { fail, json, requireRole } from "@/lib/http";
 
@@ -17,7 +17,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const room = a.rooms.find((r) => r.key === roomKey);
   if (!room) return fail("Room not found.", 404);
   try {
-    const out = await analyseRoom(a, room, await getCatalog());
+    const out = await analyseRoom(a, room, await getCatalog(), await getLessons());
     // re-read in case the expert saved notes meanwhile, then write only this room's results
     const fresh = (await getAudit(id)) || a;
     const r = fresh.rooms.find((x) => x.key === roomKey) || room;

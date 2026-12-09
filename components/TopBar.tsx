@@ -16,7 +16,7 @@ export default function TopBar({ role }: { role: Role }) {
         </Link>
         <nav className="nav">
           <Link href="/">Audits</Link>
-          {role === "ot" && <Link href="/admin">Products and prices</Link>}
+          {role === "ot" && <Link href="/admin">AI lessons and prices</Link>}
           <span className="pill st-approved hide-sm" style={{ alignSelf: "center" }}>{role === "ot" ? "OT" : "Field expert"}</span>
           <button onClick={logout}>Sign out</button>
         </nav>
