@@ -1,0 +1,26 @@
+{
+  "name": "parentsease-home-audit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ParentsEase Home Safety Audit: field capture, AI screening, OT sign-off and family report",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@vercel/blob": "^2.9.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "typescript": "^5.9.3"
+  }
+}
