@@ -13,6 +13,7 @@ export default function ReviewApp({ id }: { id: string }) {
   const [save, setSave] = useState<{ s: string; msg?: string }>({ s: "saved" });
   const [busy, setBusy] = useState("");
   const [copied, setCopied] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
   const saver = useMemo(() => makeSaver((s, msg) => setSave({ s, msg })), []);
 
   useEffect(() => {
@@ -154,6 +155,18 @@ export default function ReviewApp({ id }: { id: string }) {
               <a className="btn" href={reportUrl} target="_blank" rel="noreferrer">Open</a>
             </div>
             <div><button className="btn danger" onClick={reopen} disabled={!!busy}>Reopen to edit</button></div>
+          </div>
+        )}
+      </section>
+
+      <section className="row" style={{ justifyContent: "flex-end" }}>
+        {!confirmDel ? (
+          <button className="btn quiet" style={{ color: "var(--high)" }} onClick={() => setConfirmDel(true)}>Delete this audit</button>
+        ) : (
+          <div className="card row" style={{ borderColor: "var(--high)" }}>
+            <span>Delete this audit, its photos and the family link for good?</span>
+            <button className="btn danger" onClick={async () => { setBusy("Deleting…"); try { await api(`/api/audits/${a.id}`, { method: "DELETE" }); location.href = "/"; } catch (e: any) { alertLike(e.message); setBusy(""); } }} disabled={!!busy}>Yes, delete</button>
+            <button className="btn" onClick={() => setConfirmDel(false)}>Cancel</button>
           </div>
         )}
       </section>
