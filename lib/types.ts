@@ -23,6 +23,9 @@ export interface Finding {
   productIds: string[];
   source: "ai" | "ot";
   hidden?: boolean;
+  evidence?: string; // what in the picture shows it
+  confidence?: "seen" | "likely" | "check"; // check = confirm on site
+  overlay?: Overlay | null; // the fix drawn on the photo
   aiTitle?: string; // what the AI first said, to learn from OT changes
   aiSeverity?: Severity;
 }
@@ -37,6 +40,7 @@ export interface Room {
   findings: Finding[];
   goodPoints: string[];
   analysedAt?: string;
+  freeTips?: string[];
   aiNote?: string;
 }
 
@@ -59,6 +63,7 @@ export interface Summary {
   topActions: string[];
   needsInPersonOT: boolean;
   inPersonReason: string;
+  freeTips?: string[]; // no-cost things the family can do today
   generatedAt: string;
 }
 
@@ -137,4 +142,12 @@ export interface Lesson {
   auditId: string;
   createdAt: string;
   active: boolean;
+}
+
+export interface Overlay {
+  productId: string;
+  x: number; // centre, 0-1 of image width
+  y: number; // centre, 0-1 of image height
+  w: number; // width, 0-1 of image width
+  angle: number; // degrees
 }

@@ -5,6 +5,7 @@ import { api, fileUrl, makeSaver } from "@/lib/client";
 import { readMobility, recommend, SEV_LABEL, SEV_ORDER, inr } from "@/lib/domain";
 import type { Audit, Catalog, Finding, Room, Severity } from "@/lib/types";
 import Shot from "./Shot";
+import { OVERLAY_IDS } from "@/lib/overlays";
 
 export default function ReviewApp({ id }: { id: string }) {
   const [a, setA] = useState<Audit | null>(null);
@@ -101,6 +102,7 @@ export default function ReviewApp({ id }: { id: string }) {
               </div>
               <label className="f">Headline<textarea id="headline" value={a.summary.headline} onChange={(e) => update((d) => (d.summary!.headline = e.target.value))} /></label>
               <label className="f">Top actions, one per line<textarea id="actions" style={{ minHeight: 140 }} value={a.summary.topActions.join("\n")} onChange={(e) => update((d) => (d.summary!.topActions = e.target.value.split("\n")))} /></label>
+              <label className="f">Free things the family can do today, one per line (keep to 2 or 3)<textarea id="free-tips" value={(a.summary.freeTips || []).join("\n")} onChange={(e) => update((d) => (d.summary!.freeTips = e.target.value.split("\n")))} /></label>
               {a.summary.needsInPersonOT && <label className="f">Why an in-person visit<input type="text" value={a.summary.inPersonReason} onChange={(e) => update((d) => (d.summary!.inPersonReason = e.target.value))} /></label>}
             </>
           )}
@@ -178,8 +180,38 @@ export default function ReviewApp({ id }: { id: string }) {
   );
 }
 
+function FixControls({ f, cat, edit }: { f: Finding; cat: Catalog; edit: (fid: string, fn: (f: Finding) => void, delay?: number) => void }) {
+  const o = f.overlay;
+  const drawable = cat.products.filter((p) => OVERLAY_IDS.includes(p.id));
+  const set = (fn: (o: NonNullable<Finding["overlay"]>) => void) => edit(f.id, (ff) => { if (ff.overlay) fn(ff.overlay); }, 300);
+  if (!o) {
+    return (
+      <div className="row small" style={{ gap: 8 }}>
+        <span className="muted">Show the fix on the photo:</span>
+        <select aria-label="Product to draw" value="" onChange={(e) => e.target.value && edit(f.id, (ff) => (ff.overlay = { productId: e.target.value, x: ff.pin?.x ?? 0.5, y: ff.pin?.y ?? 0.5, w: 0.3, angle: 0 }), 0)} style={{ width: "auto", minHeight: 40 }}>
+          <option value="">Choose a product</option>
+          {drawable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
+    );
+  }
+  return (
+    <div className="fixctl small">
+      <select aria-label="Product drawn" value={o.productId} onChange={(e) => set((x) => (x.productId = e.target.value))} style={{ width: "auto", minHeight: 40 }}>
+        {drawable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <label className="row" style={{ gap: 6 }}>Size<input type="range" min={5} max={90} value={Math.round(o.w * 100)} onChange={(e) => set((x) => (x.w = Number(e.target.value) / 100))} /></label>
+      <div className="seg sm" role="group" aria-label="Direction">
+        {[[0, "Flat"], [90, "Upright"], [-30, "Slant"]].map(([v, l]) => <button key={l} type="button" aria-pressed={o.angle === v} onClick={() => set((x) => (x.angle = v as number))}>{l}</button>)}
+      </div>
+      <button type="button" className="btn quiet small" onClick={() => edit(f.id, (ff) => (ff.overlay = null), 0)}>Remove drawing</button>
+    </div>
+  );
+}
+
 function RoomReview({ a, room, cat, update }: { a: Audit; room: Room; cat: Catalog; update: (fn: (d: Audit) => void, delay?: number) => void }) {
   const fs = room.findings;
+  const [placing, setPlacing] = useState<Record<string, boolean>>({});
   const order = [...fs].sort((x, y) => SEV_ORDER[x.severity] - SEV_ORDER[y.severity]);
   const edit = (fid: string, fn: (f: Finding) => void, delay?: number) =>
     update((d) => { const r = d.rooms.find((x) => x.key === room.key)!; const f = r.findings.find((x) => x.id === fid); if (f) fn(f); }, delay);
@@ -204,11 +236,19 @@ function RoomReview({ a, room, cat, update }: { a: Audit; room: Room; cat: Catal
           <div key={f.id} className="card grid2" style={{ alignItems: "start", opacity: f.hidden ? 0.5 : 1 }}>
             <div className="stack" style={{ gap: 8 }}>
               {m ? (
-                <Shot src={fileUrl(m.path)} alt={f.title} pins={f.pin && !f.hidden ? [{ n, x: f.pin.x, y: f.pin.y, sev: f.severity }] : []} onPick={(x, y) => edit(f.id, (ff) => (ff.pin = { x, y }), 0)} />
+                <Shot src={fileUrl(m.path)} alt={f.title} overlay={f.overlay} pins={f.pin && !f.hidden ? [{ n, x: f.pin.x, y: f.pin.y, sev: f.severity }] : []}
+                  onPick={(x, y) => edit(f.id, (ff) => { if (placing[f.id] && ff.overlay) { ff.overlay.x = x; ff.overlay.y = y; } else ff.pin = { x, y }; }, 0)} />
               ) : (
                 <div className="muted small">No picture linked. Choose one below.</div>
               )}
-              <span className="muted small">Tap the picture to move the marker. Choose a different picture:</span>
+              {f.overlay && (
+                <div className="seg sm" role="group" aria-label="Tapping the picture moves">
+                  <button type="button" aria-pressed={!placing[f.id]} onClick={() => setPlacing({ ...placing, [f.id]: false })}>Tap moves the marker</button>
+                  <button type="button" aria-pressed={!!placing[f.id]} onClick={() => setPlacing({ ...placing, [f.id]: true })}>Tap moves the product</button>
+                </div>
+              )}
+              {m && <FixControls f={f} cat={cat} edit={edit} />}
+              <span className="muted small">Choose a different picture:</span>
               <div className="row" style={{ gap: 6 }}>
                 {room.media.map((mm) => (
                   <button key={mm.id} type="button" onClick={() => edit(f.id, (ff) => { ff.mediaId = mm.id; ff.pin = null; }, 0)} style={{ padding: 0, border: mm.id === f.mediaId ? "3px solid var(--brand)" : "1px solid var(--line)", borderRadius: 8, overflow: "hidden", width: 64, height: 48, background: "none", cursor: "pointer" }}>
@@ -229,6 +269,11 @@ function RoomReview({ a, room, cat, update }: { a: Audit; room: Room; cat: Catal
                 <button type="button" className="btn quiet small" style={{ color: "var(--high)" }} onClick={() => update((d) => { const r = d.rooms.find((x) => x.key === room.key)!; r.findings = r.findings.filter((x) => x.id !== f.id); if (f.source === "ai") d.review.rejected = [...(d.review.rejected || []), { roomKey: room.key, title: f.aiTitle || f.title }].slice(-100); }, 0)}>Delete</button>
               </div>
               <input type="text" value={f.title} onChange={(e) => edit(f.id, (ff) => (ff.title = e.target.value))} style={{ fontWeight: 700 }} />
+              {f.source === "ai" && (f.evidence || f.confidence) && (
+                <p className={"small evidence" + (f.confidence === "check" ? " check" : "")}>
+                  <b>{f.confidence === "check" ? "AI is unsure, check on site." : f.confidence === "likely" ? "AI: probably." : "AI: clearly seen."}</b> {f.evidence}
+                </p>
+              )}
               <label className="f small">Why it matters<textarea value={f.why} onChange={(e) => edit(f.id, (ff) => (ff.why = e.target.value))} /></label>
               <label className="f small">What to do<textarea value={f.fix} onChange={(e) => edit(f.id, (ff) => (ff.fix = e.target.value))} /></label>
               <details className="stack" style={{ gap: 6 }}>

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { getAudit, getCatalog } from "@/lib/audits";
 import { getRole } from "@/lib/auth";
 import { readMobility, recommend, SEV_LABEL, SEV_ORDER, inr } from "@/lib/domain";
-import Mark from "@/components/Mark";
+import Wordmark from "@/components/Wordmark";
+import Shot from "@/components/Shot";
 import PrintButton from "@/components/PrintButton";
 import "./report.css";
 
@@ -43,7 +44,7 @@ export default async function Report({ params, searchParams }: { params: Promise
     <main className="rep">
       {a.status !== "approved" && <div className="draft">Draft. The OT has not signed this report yet, so do not share it with the family.</div>}
       <header className="rep-head">
-        <div className="row" style={{ gap: 10 }}><Mark size={34} /><b style={{ fontSize: 18 }}>ParentsEase</b><span className="muted">Home Safety Report</span></div>
+        <div className="row" style={{ gap: 14, alignItems: "baseline" }}><Wordmark size={22} /><span className="muted">Home safety report</span></div>
         <div className="noprint"><PrintButton /></div>
       </header>
 
@@ -94,12 +95,19 @@ export default async function Report({ params, searchParams }: { params: Promise
           {fs.map((f, i) => {
             const m = r.media.find((x) => x.id === f.mediaId);
             return (
-              <article key={f.id} className="finding">
+              <article key={f.id} className={"finding" + (m && f.overlay ? " withfix" : "")}>
                 {m && (
-                  <div className="shot">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src(m.path)} alt={f.title} />
-                    {f.pin && <span className={"pin " + f.severity} style={{ left: f.pin.x * 100 + "%", top: f.pin.y * 100 + "%" }}>{i + 1}</span>}
+                  <div className="pair">
+                    <figure>
+                      <Shot src={src(m.path)} alt={f.title} pins={f.pin ? [{ n: i + 1, x: f.pin.x, y: f.pin.y, sev: f.severity }] : []} />
+                      {f.overlay && <figcaption>Now</figcaption>}
+                    </figure>
+                    {f.overlay && (
+                      <figure>
+                        <Shot src={src(m.path)} alt={`${f.title}, with the fix drawn in`} overlay={f.overlay} />
+                        <figcaption className="after">With the ParentsEase fix (illustration)</figcaption>
+                      </figure>
+                    )}
                   </div>
                 )}
                 <div className="ftext">
@@ -107,7 +115,13 @@ export default async function Report({ params, searchParams }: { params: Promise
                   <h3>{f.title}</h3>
                   {f.why && <p><b>Why it matters.</b> {f.why}</p>}
                   {f.fix && <p><b>What to do.</b> {f.fix}</p>}
-                  {f.productIds.length > 0 && <p className="prods">{f.productIds.map((pid) => cat.products.find((p) => p.id === pid)?.name).filter(Boolean).join(" · ")}</p>}
+                  {f.productIds.length > 0 && (
+                    <ul className="fixlist">
+                      {f.productIds.map((pid) => cat.products.find((p) => p.id === pid)).filter(Boolean).map((p) => (
+                        <li key={p!.id}><span>{p!.name}</span><b>{inr(p!.price)}</b></li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </article>
             );
@@ -118,7 +132,7 @@ export default async function Report({ params, searchParams }: { params: Promise
 
       {(rec.kits.length > 0 || rec.extras.length > 0) && (
         <section className="rep-sec">
-          <h2>Recommended from ParentsEase</h2>
+          <h2>Your ParentsEase safety plan</h2>
           <table className="price">
             <tbody>
               {rec.kits.map((k2) => (
@@ -135,13 +149,20 @@ export default async function Report({ params, searchParams }: { params: Promise
         </section>
       )}
 
+      {a.summary?.freeTips && a.summary.freeTips.filter((x) => x.trim()).length > 0 && (
+        <section className="rep-sec">
+          <h2>Things you can do today, at no cost</h2>
+          <ul className="tips">{a.summary.freeTips.filter((x) => x.trim()).slice(0, 3).map((t, i) => <li key={i}>{t}</li>)}</ul>
+        </section>
+      )}
+
       <section className="rep-sec sign">
         <h2>Reviewed by</h2>
         {a.status === "approved" ? (
           <p><b>{a.review.otName}</b>{a.review.otQualification && `, ${a.review.otQualification}`}{a.review.otRegistration && ` · Reg. ${a.review.otRegistration}`}<br /><span className="muted">Occupational therapist · signed {date(a.review.approvedAt!)}</span></p>
         ) : <p className="muted">Waiting for OT sign-off.</p>}
         {a.review.notes && <p className="otnote">{a.review.notes}</p>}
-        <p className="muted small">Field visit by {a.auditor || "ParentsEase"}. Photos were screened with AI assistance against fall-prevention checks (CDC STEADI, HOME FAST, HSSAT) and India's Harmonised Guidelines and Standards for Universal Accessibility (2021), then checked by the occupational therapist. This is a home safety screening, not a medical diagnosis. In an emergency call 112.</p>
+        <p className="muted small">Field visit by {a.auditor || "ParentsEase"}. Photos were screened with AI assistance using the World Guidelines for Falls Prevention (2022), comprehensive geriatric assessment as used in India's National Programme for Health Care of the Elderly, home safety checklists (CDC STEADI, HOME FAST, HSSAT) and India's Harmonised Guidelines and Standards for Universal Accessibility (2021), then checked by the occupational therapist. Product drawings on photos are illustrations; the fitter confirms the exact position on site. This is a home safety screening, not a medical diagnosis. In an emergency call 112.</p>
       </section>
     </main>
   );

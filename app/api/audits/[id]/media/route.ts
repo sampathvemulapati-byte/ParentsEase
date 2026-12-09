@@ -25,12 +25,14 @@ export async function POST(req: Request, ctx: Ctx) {
   const kind = form.get("kind") === "frame" ? "frame" : "photo";
   const t = Number(form.get("t"));
   const videoPath = String(form.get("videoPath") || "");
+  const caption = String(form.get("caption") || "").slice(0, 120);
   const item: MediaItem = {
     id: mid,
     path,
     kind,
     createdAt: new Date().toISOString(),
     ...(kind === "frame" && isFinite(t) ? { t } : {}),
+    ...(caption ? { caption } : {}),
     ...(videoPath && videoPath.startsWith(`audits/${id}/`) ? { videoPath } : {}),
   };
   return json({ item });

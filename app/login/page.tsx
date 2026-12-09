@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Mark from "@/components/Mark";
+import Wordmark from "@/components/Wordmark";
 
 export default function Login() {
   const [code, setCode] = useState("");
@@ -17,10 +17,13 @@ export default function Login() {
     location.href = "/";
   }
   return (
-    <main style={{ minHeight: "100svh", display: "grid", placeItems: "center", padding: 16, background: "var(--brand)" }}>
-      <form onSubmit={go} className="stack" style={{ width: "min(420px,100%)", background: "var(--bg)", borderRadius: 24, padding: "clamp(24px,5vw,40px)" }}>
-        <div className="row"><Mark size={40} /><div><b style={{ fontSize: 20 }}>ParentsEase</b><div className="muted small">Home Safety Audit</div></div></div>
-        <h1 style={{ fontSize: 30 }}>Sign in to start a home visit</h1>
+    <main className="login">
+      <div className="login-brand">
+        <Wordmark size={30} tone="light" />
+        <p>Where care becomes presence, not distance.</p>
+      </div>
+      <form onSubmit={go} className="stack login-card">
+        <h1 style={{ fontSize: 26 }}>Sign in to start a home visit</h1>
         <label className="f">
           Team passcode
           <input id="passcode" type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} autoFocus />

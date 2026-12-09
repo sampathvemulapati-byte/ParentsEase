@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import Mark from "./Mark";
+import Wordmark from "./Wordmark";
 import type { Role } from "@/lib/types";
 
 export default function TopBar({ role }: { role: Role }) {
@@ -12,12 +12,12 @@ export default function TopBar({ role }: { role: Role }) {
     <header className="topbar">
       <div className="wrap">
         <Link href="/" className="brand">
-          <Mark /> <span>ParentsEase <span className="muted hide-sm" style={{ fontWeight: 600 }}>Home Audit</span></span>
+          <Wordmark size={19} tone="light" /><span className="sub hide-sm">Home safety audit</span>
         </Link>
         <nav className="nav">
           <Link href="/">Audits</Link>
           {role === "ot" && <Link href="/admin">AI lessons and prices</Link>}
-          <span className="pill st-approved hide-sm" style={{ alignSelf: "center" }}>{role === "ot" ? "OT" : "Field expert"}</span>
+          <span className="role hide-sm">{role === "ot" ? "OT" : "Field team"}</span>
           <button onClick={logout}>Sign out</button>
         </nav>
       </div>

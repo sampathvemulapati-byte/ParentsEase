@@ -24,6 +24,7 @@ export async function POST(req: Request, ctx: Ctx) {
     r.findings = out.findings;
     r.goodPoints = out.goodPoints;
     r.aiNote = out.aiNote;
+    r.freeTips = out.freeTips || [];
     r.analysedAt = new Date().toISOString();
     await saveAudit(fresh);
     return json({ room: r });

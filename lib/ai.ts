@@ -4,6 +4,7 @@ import { presetFor, readMobility, visibleFindings } from "./domain";
 import type { Audit, Catalog, Finding, Lesson, Room, Severity, Summary } from "./types";
 import { EVIDENCE_LINE, HOME_TYPES, ROOM_INDIA, homeTypeNotes, toiletNotes } from "./india";
 import { newId } from "./auth";
+import { OVERLAY_IDS } from "./overlays";
 
 const MODEL = () => process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 const MAX_IMAGES = 10;
@@ -14,19 +15,29 @@ function client() {
   return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 }
 
-const FRAMEWORK = `You are assisting a ParentsEase home safety audit for an older person in India. A trained field expert photographed the home and recorded short videos; you see still images (photos and screenshots taken from the videos). A qualified occupational therapist (OT) will review and edit everything you say before the family sees it, so be specific, honest about uncertainty, and never overstate.
+const FRAMEWORK = `You are assisting a ParentsEase home safety audit for an older person in India. A trained field assistant photographed the home; you see still images (photos and screenshots taken from videos). A qualified occupational therapist (OT) reviews and edits everything you say before the family sees it.
 
-Base your judgement on accepted fall-prevention practice: the CDC STEADI home fall-prevention checklist, the Home Falls and Accidents Screening Tool (HOME FAST) and the Home Safety Self-Assessment Tool (HSSAT), read in the context of Indian homes, and, for fixtures such as grab bars, handrails and toilets, India's Harmonised Guidelines and Standards for Universal Accessibility (MoHUA, 2021).
+STANDARDS TO APPLY
+- World Guidelines for Falls Prevention and Management for Older Adults (2022): people at high fall risk should get a multifactorial assessment and personalised interventions; home hazard modification works best when an OT leads it and it is matched to the person's abilities and routines; strength and balance exercise is the best-proven single intervention; adapt to low-resource settings.
+- India: Comprehensive Geriatric Assessment as taught under the National Programme for Health Care of the Elderly (NPHCE) and the NHSRC elderly-care manual: function depends on the person's capacity AND their home, so judge each hazard against THIS person's mobility, eyesight and health.
+- NICE NG249 (2025) falls assessment and prevention, CDC STEADI, HOME FAST and HSSAT checklists.
+- India's Harmonised Guidelines and Standards for Universal Accessibility (MoHUA, 2021) for grab bars, handrails, thresholds, ramps and toilets.
 
-Indian-home hazards to look for: wet bathroom floors with no separate dry area; Indian squat toilets; low plastic bathing stools (patla) and heavy water buckets; people using taps, washbasins or towel rods as grab bars; steps or raised thresholds at bathroom doors; polished marble or vitrified tile; loose dhurries, rugs and doormats; trailing wires and extension boards; floor seating and getting up from the floor; puja areas with oil and lit diyas; stairs with no handrail or one side only; dark corridors and power cuts; daily-use items on high shelves; high clotheslines; mosquito nets and low or high beds; no phone or SOS button within reach.
+HOW TO AVOID MISTAKES (most important)
+- Report a hazard only if you can point to it in a specific image or it is stated in the notes. Never infer objects that are out of frame. If the toilet, a rail, a mat or a switch is not visible, do not say it is missing; say "not visible in the photos" in the note instead.
+- For every finding fill "evidence": the exact thing you see in that image that shows the problem (for example "the tap on the right wall is the only thing within reach of the squat pan"). If you cannot write the evidence, do not report the finding.
+- "confidence": "seen" = clearly visible; "likely" = visible but partly unclear; "check" = needs the OT to confirm on site. Use "check" rather than guessing. Never give "high" severity to a "check" finding.
+- Do not state measurements of this home (heights, widths, slopes). You may mention a guideline range as "about", for the OT to check.
+- Ignore faces and people.
+- Do not repeat the same hazard twice in one room.
 
-Rules:
-- Report only what you can see in the images or what the notes state. If an image is unclear, dark or does not show the area, say so in "note" instead of guessing.
-- Do not state measurements of this home. You may mention a typical guideline range only as "about", for the OT to check.
-- Do not identify or describe people; ignore faces.
-- Severity: "high" = likely to cause a fall or injury soon for this person; "medium" = a real risk that should be fixed; "low" = worth improving.
-- For each hazard give the index of the one image that shows it best and an approximate point on that image (x and y from 0 to 1, from the top-left), or null if it cannot be pointed to.
-- Write for a worried son or daughter: plain English, short sentences, no jargon.`;
+SEVERITY: "high" = likely to cause a fall or injury soon for this person; "medium" = a real risk that should be fixed; "low" = worth improving.
+
+SOLUTIONS
+- For each hazard, lead with the ParentsEase product, kit or service that fixes it (put its ids in productIds), and write "fix" so it names that solution first. Only when no product or service fits, give a no-cost fix.
+- Put any simple no-cost step (move a mat, keep a torch by the bed, sit to bathe) in "freeTip", one short sentence, or leave it empty.
+
+Write for a worried son or daughter: plain English, short sentences, no jargon.`;
 
 function lessonsFor(lessons: Lesson[], roomKey: string) {
   const rel = lessons.filter((l) => l.active && (l.roomKey === roomKey || l.roomKey === null));
@@ -70,10 +81,11 @@ PARENTSEASE PRODUCTS (use only these ids in productIds; leave the list empty if 
 ${products}
 
 Reply with only this JSON, no other text:
-{"findings":[{"title":"short name of the hazard","severity":"high|medium|low","imageIndex":0,"pin":{"x":0.5,"y":0.5},"why":"why this matters for this person, one or two sentences","fix":"what to do, concrete, one or two sentences","productIds":["grab-toilet"]}],
+{"findings":[{"title":"short name of the hazard","severity":"high|medium|low","confidence":"seen|likely|check","imageIndex":0,"pin":{"x":0.5,"y":0.5},"evidence":"what exactly in that image shows it","why":"why this matters for this person, one or two sentences","fix":"the ParentsEase solution first, then how it helps, one or two sentences","freeTip":"optional no-cost step, or empty","productIds":["grab-toilet"],"overlay":{"productId":"grab-toilet","x":0.62,"y":0.45,"w":0.25,"angle":0}}],
 "goodPoints":["things already done well, short"],
 "note":"anything the OT should know, such as images that were unclear or areas not shown; empty if none"}
-Give at most 8 findings, most serious first.`;
+Give at most 8 findings, most serious first.
+"pin" is the point of the hazard itself. "overlay" is where the main product would be fitted in the same image, so we can draw it on the photo: x and y are its centre and w its width, all from 0 to 1 of the image; angle in degrees (0 = horizontal, 90 = vertical). Put grab bars on a wall surface next to the toilet or bathing area, mats on the floor, night lights low on a wall near the path, rails along the stairs or wall, ramps on the threshold. Use null for overlay if the product cannot be placed sensibly in that image or the finding has no product. Only these products can be drawn: ${OVERLAY_IDS.join(", ")}.`;
 }
 
 function parseJSON<T>(text: string): T {
@@ -90,9 +102,17 @@ function parseJSON<T>(text: string): T {
 }
 
 const sevOk = (s: any): Severity => (s === "high" || s === "medium" || s === "low" ? s : "medium");
+function cleanOverlay(o: any): Finding["overlay"] {
+  if (!o || !OVERLAY_IDS.includes(String(o.productId))) return null;
+  const x = clamp01(o.x), y = clamp01(o.y), w = clamp01(o.w);
+  if (x == null || y == null || w == null) return null;
+  const angle = typeof o.angle === "number" && isFinite(o.angle) ? Math.max(-90, Math.min(90, o.angle)) : 0;
+  return { productId: String(o.productId), x, y, w: Math.max(0.05, Math.min(0.9, w)), angle };
+}
+
 const clamp01 = (n: any) => (typeof n === "number" && isFinite(n) ? Math.min(1, Math.max(0, n)) : null);
 
-export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: Lesson[] = []): Promise<Pick<Room, "findings" | "goodPoints" | "aiNote">> {
+export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: Lesson[] = []): Promise<Pick<Room, "findings" | "goodPoints" | "aiNote" | "freeTips">> {
   const media = room.media.slice(0, MAX_IMAGES);
   if (!media.length && !room.notes.trim()) {
     return { findings: [], goodPoints: [], aiNote: "No photos or notes for this room yet." };
@@ -113,12 +133,16 @@ export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: L
           pin: m ? { x: 0.5, y: 0.6 } : null,
           why: "The app is running in demo mode, so this is a placeholder and not a real assessment.",
           fix: "Set ANTHROPIC_API_KEY in Vercel, then run the analysis again.",
-          productIds: [],
+          productIds: ["grab-toilet"],
+          evidence: "Demo only.",
+          confidence: "check",
+          overlay: m ? { productId: "grab-toilet", x: 0.62, y: 0.5, w: 0.28, angle: 0 } : null,
           source: "ai",
         },
       ],
       goodPoints: [],
       aiNote: "Demo mode: no AI key set.",
+      freeTips: ["Keep a torch by the bed until night lights are fitted."],
     };
   }
 
@@ -137,13 +161,14 @@ export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: L
 
   const res = await client().messages.create({
     model: MODEL(),
-    max_tokens: 3000,
+    max_tokens: 4000,
     messages: [{ role: "user", content: blocks }],
   });
   const text = res.content.map((b: any) => (b.type === "text" ? b.text : "")).join("");
   const out = parseJSON<any>(text);
   const ids = new Set(cat.products.map((p) => p.id));
-  const findings: Finding[] = (Array.isArray(out.findings) ? out.findings : []).slice(0, 8).map((x: any) => {
+  const conf = (c: any): Finding["confidence"] => (c === "seen" || c === "likely" || c === "check" ? c : "likely");
+  const findings: Finding[] = (Array.isArray(out.findings) ? out.findings : []).filter((x: any) => String(x?.evidence || "").trim().length > 3 || x?.confidence === "check").slice(0, 8).map((x: any) => {
     const idx = Number.isInteger(x.imageIndex) ? x.imageIndex : -1;
     const m = idx >= 0 && idx < indexToMedia.length ? indexToMedia[idx] : null;
     const px = clamp01(x?.pin?.x);
@@ -157,13 +182,19 @@ export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: L
       why: String(x.why || "").slice(0, 600),
       fix: String(x.fix || "").slice(0, 600),
       productIds: (Array.isArray(x.productIds) ? x.productIds : []).map(String).filter((id: string) => ids.has(id)),
+      evidence: String(x.evidence || "").slice(0, 300),
+      confidence: conf(x.confidence),
+      overlay: m ? cleanOverlay(x.overlay) : null,
       source: "ai",
       aiTitle: String(x.title || "Hazard").slice(0, 140),
       aiSeverity: sevOk(x.severity),
     };
   });
+  for (const f of findings) if (f.confidence === "check" && f.severity === "high") f.severity = "medium";
+  const tips = (Array.isArray(out.findings) ? out.findings : []).map((x: any) => String(x?.freeTip || "").trim()).filter(Boolean);
   return {
     findings: [...keep, ...findings],
+    freeTips: Array.from(new Set(tips)).slice(0, 4) as string[],
     goodPoints: (Array.isArray(out.goodPoints) ? out.goodPoints : []).map(String).slice(0, 6),
     aiNote: String(out.note || "").slice(0, 600),
   };
@@ -184,6 +215,7 @@ export async function summarise(a: Audit): Promise<Omit<Summary, "generatedAt">>
         .map((x) => `${x.room.label}: ${x.f.fix || x.f.title}`),
       needsInPersonOT: highs.length > 0 || !!a.mobility.fellLastYear,
       inPersonReason: highs.length ? "High-priority hazards were found." : "",
+      freeTips: Array.from(new Set(a.rooms.flatMap((r) => r.freeTips || []))).slice(0, 3),
     };
   };
   if (!aiEnabled()) return fallback();
@@ -197,8 +229,12 @@ ${mob.map((m) => `- ${m.label}: ${m.detail}`).join("\n") || "- not done"}
 Hazards found (already checked room by room):
 ${lines || "- none"}
 
+No-cost tips suggested room by room:
+${a.rooms.flatMap((r) => r.freeTips || []).map((t) => "- " + t).join("\n") || "- none"}
+
 Reply with only this JSON:
-{"overall":"high|medium|low","headline":"two short sentences for the family: the overall picture and the single most important thing to do","topActions":["up to 5 actions in priority order, each one sentence, naming the room"],"needsInPersonOT":true,"inPersonReason":"one sentence, or empty"}
+{"overall":"high|medium|low","headline":"two short sentences for the family: the overall picture and the single most important thing to do","topActions":["up to 5 actions in priority order, each one sentence, naming the room and the ParentsEase solution"],"freeTips":["up to 3 no-cost things the family can do today, one sentence each"],"needsInPersonOT":true,"inPersonReason":"one sentence, or empty"}
+Base everything only on the hazards listed above; do not add new ones.
 Mark overall "high" if there is a recent fall with any high hazard, or several high hazards, or failed mobility tests with bathroom hazards. Recommend an in-person OT visit when mobility tests are below the cut-offs, there was a fall in the past year, or hazards need measuring on site.`;
   try {
     const res = await client().messages.create({ model: MODEL(), max_tokens: 1500, messages: [{ role: "user", content: prompt }] });
@@ -210,6 +246,7 @@ Mark overall "high" if there is a recent fall with any high hazard, or several h
       topActions: (Array.isArray(o.topActions) ? o.topActions : []).map(String).slice(0, 5),
       needsInPersonOT: !!o.needsInPersonOT,
       inPersonReason: String(o.inPersonReason || "").slice(0, 300),
+      freeTips: (Array.isArray(o.freeTips) ? o.freeTips : []).map(String).slice(0, 3),
     };
   } catch {
     return fallback();
