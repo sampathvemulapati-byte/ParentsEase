@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import type { Catalog } from "@/lib/types";
+import { SERVICES } from "@/lib/needs";
 
 export default function CatalogEditor() {
   const [c, setC] = useState<Catalog | null>(null);
@@ -31,6 +32,20 @@ export default function CatalogEditor() {
             <label className="f" style={{ width: 160 }}>Price (₹)<input type="number" min={0} value={k.price ?? ""} onChange={(e) => setPrice("kits", k.id, e.target.value)} /></label>
           </div>
         ))}
+      </section>
+      <section className="panel stack">
+        <h2>Daily-life services</h2>
+        <p className="muted small">Shown in the family report when the visit finds a need (food, cleaning, mood and so on). Leave empty to show “Ask us”.</p>
+        {SERVICES.map((sv) => {
+          const cur = c.services?.find((x) => x.id === sv.id)?.price ?? null;
+          const setSvc = (v: string) => setC({ ...c, services: [...(c.services || []).filter((x) => x.id !== sv.id), { id: sv.id, price: v === "" ? null : Number(v) }] });
+          return (
+            <div key={sv.id} className="row card">
+              <div className="grow" style={{ minWidth: 220 }}><b>{sv.name}</b><div className="muted small">{sv.note}</div></div>
+              <label className="f" style={{ width: 180 }}>Price (₹ per {sv.unit})<input type="number" min={0} value={cur ?? ""} onChange={(e) => setSvc(e.target.value)} /></label>
+            </div>
+          );
+        })}
       </section>
       <section className="panel stack">
         <h2>Single products</h2>

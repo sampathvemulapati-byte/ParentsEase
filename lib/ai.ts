@@ -5,6 +5,10 @@ import type { Audit, Catalog, Finding, Lesson, Room, Severity, Summary } from ".
 import { EVIDENCE_LINE, HOME_TYPES, ROOM_INDIA, homeTypeNotes, toiletNotes } from "./india";
 import { newId } from "./auth";
 import { OVERLAY_IDS } from "./overlays";
+import { readLife, LEVEL_LABEL } from "./needs";
+import type { CallUsage } from "./usage";
+
+const usageOf = (res: any): CallUsage => ({ model: MODEL(), input: Number(res?.usage?.input_tokens) || 0, output: Number(res?.usage?.output_tokens) || 0 });
 
 const MODEL = () => process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 const MAX_IMAGES = 10;
@@ -112,7 +116,7 @@ function cleanOverlay(o: any): Finding["overlay"] {
 
 const clamp01 = (n: any) => (typeof n === "number" && isFinite(n) ? Math.min(1, Math.max(0, n)) : null);
 
-export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: Lesson[] = []): Promise<Pick<Room, "findings" | "goodPoints" | "aiNote" | "freeTips">> {
+export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: Lesson[] = []): Promise<Pick<Room, "findings" | "goodPoints" | "aiNote" | "freeTips"> & { usage?: CallUsage }> {
   const media = room.media.slice(0, MAX_IMAGES);
   if (!media.length && !room.notes.trim()) {
     return { findings: [], goodPoints: [], aiNote: "No photos or notes for this room yet." };
@@ -197,10 +201,11 @@ export async function analyseRoom(a: Audit, room: Room, cat: Catalog, lessons: L
     freeTips: Array.from(new Set(tips)).slice(0, 4) as string[],
     goodPoints: (Array.isArray(out.goodPoints) ? out.goodPoints : []).map(String).slice(0, 6),
     aiNote: String(out.note || "").slice(0, 600),
+    usage: usageOf(res),
   };
 }
 
-export async function summarise(a: Audit): Promise<Omit<Summary, "generatedAt">> {
+export async function summarise(a: Audit): Promise<Omit<Summary, "generatedAt"> & { usage?: CallUsage }> {
   const fs = visibleFindings(a);
   const mob = readMobility(a);
   const fallback = (): Omit<Summary, "generatedAt"> => {
@@ -229,12 +234,15 @@ ${mob.map((m) => `- ${m.label}: ${m.detail}`).join("\n") || "- not done"}
 Hazards found (already checked room by room):
 ${lines || "- none"}
 
+Daily life (from the conversation with the family; this does NOT change the fall-risk rating):
+${readLife(a).filter((r) => r.level && r.level !== "ok").map((r) => `- ${r.def.label}: ${LEVEL_LABEL[r.level!]}${r.noticed.length ? " (" + r.noticed.join("; ") + ")" : ""}`).join("\n") || "- nothing notable or not asked"}
+
 No-cost tips suggested room by room:
 ${a.rooms.flatMap((r) => r.freeTips || []).map((t) => "- " + t).join("\n") || "- none"}
 
 Reply with only this JSON:
 {"overall":"high|medium|low","headline":"two short sentences for the family: the overall picture and the single most important thing to do","topActions":["up to 5 actions in priority order, each one sentence, naming the room and the ParentsEase solution"],"freeTips":["up to 3 no-cost things the family can do today, one sentence each"],"needsInPersonOT":true,"inPersonReason":"one sentence, or empty"}
-Base everything only on the hazards listed above; do not add new ones.
+Base everything only on the hazards listed above; do not add new ones. topActions are about home safety; you may add one last action about daily life only if an area above "Needs help".
 Mark overall "high" if there is a recent fall with any high hazard, or several high hazards, or failed mobility tests with bathroom hazards. Recommend an in-person OT visit when mobility tests are below the cut-offs, there was a fall in the past year, or hazards need measuring on site.`;
   try {
     const res = await client().messages.create({ model: MODEL(), max_tokens: 1500, messages: [{ role: "user", content: prompt }] });
@@ -247,6 +255,7 @@ Mark overall "high" if there is a recent fall with any high hazard, or several h
       needsInPersonOT: !!o.needsInPersonOT,
       inPersonReason: String(o.inPersonReason || "").slice(0, 300),
       freeTips: (Array.isArray(o.freeTips) ? o.freeTips : []).map(String).slice(0, 3),
+      usage: usageOf(res),
     };
   } catch {
     return fallback();

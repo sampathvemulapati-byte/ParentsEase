@@ -72,6 +72,30 @@ Open the web address in Chrome on the tablet, tap the **⋮** menu, then **Add t
 
 ---
 
+## Step 7. Your admin back office (5 minutes)
+
+The app now has a back office for you and your sales team: the audit schedule, the team list, and a dashboard of audits, money, AI cost and what families need.
+
+In Vercel, open the project, go to **Settings → Environment Variables**, and add:
+
+| Name | Value |
+|---|---|
+| `ADMIN_PASSCODE` | a passcode only you know. It opens everything. |
+| `SALES_PASSCODE` | a passcode for the sales team. It opens only the schedule, to book audits. |
+
+Then go to **Deployments**, open the **⋯** menu on the top deployment and click **Redeploy**.
+
+Until `ADMIN_PASSCODE` is set, the OT passcode also opens the back office.
+
+Then sign in with your admin passcode:
+1. **Team:** add each student or field assistant, with their phone, the areas they cover and the days and hours they work.
+2. **Schedule → Book an audit:** fill in the family, address, date and time. The grid shows who is free; tap a free box or a suggestion to assign. Save, then use the WhatsApp buttons to send the details to the assistant and the family.
+3. Field assistants sign in with the field passcode, pick their name under **I am**, and tap **Start visit**. The audit opens with the family's details already filled in.
+4. **Dashboard:** visits, money booked and collected, AI cost per audit, storage used, and which daily-life services families want. **Download all audits (CSV)** opens in Excel or Google Sheets.
+5. **Prices and AI:** set prices for products, kits and the new daily-life services (meals, cleaning, companion visits and so on). Empty prices show as "Ask us" in reports.
+
+Optional settings: `USD_INR` (default 88) for the rupee rate used in AI cost, and `AI_PRICE_INPUT` / `AI_PRICE_OUTPUT` (USD per million tokens) if Anthropic's prices change.
+
 ## How the app works
 
 1. **Field expert** (tablet): visit details and consent, then two mobility tests (Timed Up and Go, and the 30-second chair stand), then three key questions, then room-by-room photos and short videos. The app pulls screenshots out of each video itself.

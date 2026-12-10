@@ -21,11 +21,16 @@ export function roleForPasscode(code: string): Role | null {
   if (!c) return null;
   const eq = (a?: string) =>
     !!a && a.length === c.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(c));
-  if (eq(process.env.OT_PASSCODE)) return "ot";
+  if (eq(process.env.ADMIN_PASSCODE)) return "admin";
+  if (eq(process.env.SALES_PASSCODE)) return "sales";
+  // Until a separate admin passcode is set, the OT passcode also opens the admin console.
+  if (eq(process.env.OT_PASSCODE)) return process.env.ADMIN_PASSCODE ? "ot" : "admin";
   if (eq(process.env.FIELD_PASSCODE)) return "field";
   // Local development only: allow demo passcodes when nothing is configured.
   if (!process.env.OT_PASSCODE && !process.env.FIELD_PASSCODE && process.env.NODE_ENV !== "production") {
     if (c === "ot-demo") return "ot";
+    if (c === "admin-demo") return "admin";
+    if (c === "sales-demo") return "sales";
     if (c === "field-demo") return "field";
   }
   return null;
@@ -64,9 +69,14 @@ export async function getRole(): Promise<Role | null> {
   const good = sign(v);
   if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
   if (Number(exp) < Date.now()) return null;
-  return role === "ot" || role === "field" ? (role as Role) : null;
+  return role === "ot" || role === "field" || role === "admin" || role === "sales" ? (role as Role) : null;
 }
 
 export function newId(len = 10) {
   return crypto.randomBytes(16).toString("base64url").replace(/[^a-zA-Z0-9]/g, "").slice(0, len).toLowerCase();
 }
+
+// The admin can do everything the OT can.
+export const canOT = (r: Role | null | undefined) => r === "ot" || r === "admin";
+export const canBook = (r: Role | null | undefined) => r === "admin" || r === "sales";
+export const adminIsSeparate = () => !!process.env.ADMIN_PASSCODE;

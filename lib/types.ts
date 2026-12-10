@@ -1,4 +1,4 @@
-export type Role = "field" | "ot";
+export type Role = "field" | "ot" | "admin" | "sales";
 export type Severity = "high" | "medium" | "low";
 export type AuditStatus = "draft" | "review" | "approved";
 
@@ -99,6 +99,30 @@ export interface Audit {
   summary: Summary | null;
   review: Review;
   reportKey: string;
+  life?: LifeAtHome; // daily-life needs (food, cleaning, mood...), added Dec 2026
+  aiUsage?: AiUsage; // recorded by the server, never by the browser
+}
+
+export interface LifeArea {
+  answers: Record<string, boolean | number | null>; // question id -> Yes/No, or a scale value
+  who: string;
+  interest: "now" | "later" | "no" | "";
+  pay: number | null; // rupees a month (or per visit) the family says they would pay
+  notes: string;
+  hiddenInReport?: boolean; // the OT can keep an area out of the family report
+}
+
+export interface LifeAtHome {
+  areas: Record<string, LifeArea>;
+  urgent: boolean; // parent spoke of not wanting to live: same-day follow-up
+}
+
+export interface AiUsage {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  usd: number;
+  lastAt: string;
 }
 
 export interface AuditSummary {
@@ -128,9 +152,15 @@ export interface Kit {
   price: number | null;
 }
 
+export interface ServicePrice {
+  id: string; // ServiceDef id in lib/needs.ts
+  price: number | null; // INR per month or per visit
+}
+
 export interface Catalog {
   products: Product[];
   kits: Kit[];
+  services?: ServicePrice[];
   updatedAt: string;
 }
 
@@ -150,4 +180,45 @@ export interface Overlay {
   y: number; // centre, 0-1 of image height
   w: number; // width, 0-1 of image width
   angle: number; // degrees
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  phone: string;
+  role: "field" | "ot" | "sales";
+  areas: string; // localities they cover, comma separated
+  days: number[]; // working weekdays, 0 = Sunday
+  start: string; // "09:00"
+  end: string; // "18:00"
+  active: boolean;
+}
+
+export type BookingStatus = "booked" | "assigned" | "in_progress" | "with_ot" | "report_sent" | "cancelled" | "no_show";
+
+export interface Booking {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  elderName: string;
+  elderAge: number | null;
+  familyName: string;
+  familyPhone: string;
+  relation: string;
+  address: string;
+  area: string;
+  mapLink: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM, 24h
+  duration: number; // minutes
+  assigneeId: string;
+  pkg: string; // what sales sold
+  price: number | null;
+  payment: "paid" | "pending" | "free";
+  source: string;
+  notes: string;
+  cancelled?: boolean;
+  noShow?: boolean;
+  auditId?: string;
 }

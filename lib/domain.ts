@@ -212,6 +212,7 @@ export const DEFAULT_CATALOG: Catalog = {
     { id: "home-only", name: "Home Safety (rooms, not bathroom)", area: "home", productIds: ["night-light", "emergency-light", "stair-rail", "bed-rail", "cable-covers", "rug-grip"], price: null },
     { id: "home-bath", name: "Home + Bathroom Complete Setup", area: "both", productIds: ["grab-toilet", "grab-bath", "grab-entry", "anti-skid-tape", "anti-skid-mat", "shower-chair", "commode-chair", "toilet-raiser", "handheld-shower", "night-light", "emergency-light", "stair-rail", "bed-rail", "cable-covers", "rug-grip"], price: null },
   ],
+  services: [],
 };
 
 export function mergeCatalog(saved: Catalog | null): Catalog {
@@ -221,7 +222,7 @@ export function mergeCatalog(saved: Catalog | null): Catalog {
   const products = [...saved.products, ...DEFAULT_CATALOG.products.filter((p) => !byId.has(p.id))];
   const kitIds = new Set(saved.kits.map((k) => k.id));
   const kits = [...saved.kits, ...DEFAULT_CATALOG.kits.filter((k) => !kitIds.has(k.id))];
-  return { ...saved, products, kits };
+  return { ...saved, products, kits, services: saved.services || [] };
 }
 
 export interface Recommendation {

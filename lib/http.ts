@@ -8,6 +8,7 @@ export const fail = (message: string, status = 400) => NextResponse.json({ error
 export async function requireRole(...allowed: Role[]) {
   const role = await getRole();
   if (!role) return { role: null, res: fail("Please sign in again.", 401) };
-  if (allowed.length && !allowed.includes(role)) return { role, res: fail("Only the OT can do this.", 403) };
+  // the admin passes every check
+  if (allowed.length && !allowed.includes(role) && role !== "admin") return { role, res: fail(allowed.includes("ot") ? "Only the OT can do this." : "You don't have access to this.", 403) };
   return { role, res: null };
 }

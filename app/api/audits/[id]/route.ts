@@ -1,6 +1,7 @@
 import { getAudit, removeAudit, saveAudit } from "@/lib/audits";
 import { fail, json, requireRole } from "@/lib/http";
 import type { Audit } from "@/lib/types";
+import { canOT } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -28,10 +29,11 @@ export async function PUT(req: Request, ctx: Ctx) {
     id: cur.id,
     createdAt: cur.createdAt,
     reportKey: cur.reportKey,
-    review: role === "ot" ? { ...cur.review, ...(next.review || {}) } : cur.review,
-    status: role === "ot" ? (["draft", "review", "approved"].includes(next.status) ? next.status : cur.status) : next.status === "review" ? "review" : cur.status === "review" ? "review" : "draft",
+    aiUsage: cur.aiUsage, // only the server records AI usage
+    review: canOT(role) ? { ...cur.review, ...(next.review || {}) } : cur.review,
+    status: canOT(role) ? (["draft", "review", "approved"].includes(next.status) ? next.status : cur.status) : next.status === "review" ? "review" : cur.status === "review" ? "review" : "draft",
   };
-  if (role === "ot" && merged.status !== "approved") merged.review.approvedAt = undefined;
+  if (canOT(role) && merged.status !== "approved") merged.review.approvedAt = undefined;
   await saveAudit(merged);
   return json({ audit: merged });
 }

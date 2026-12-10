@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const role = await getRole();
   if (!role) redirect("/login");
+  if (role === "sales") redirect("/console");
   return (
     <>
       <TopBar role={role} />

@@ -6,6 +6,7 @@ import { readMobility, recommend, SEV_LABEL, SEV_ORDER, inr } from "@/lib/domain
 import type { Audit, Catalog, Finding, Room, Severity } from "@/lib/types";
 import Shot from "./Shot";
 import { OVERLAY_IDS } from "@/lib/overlays";
+import LifeReview from "./LifeReview";
 
 export default function ReviewApp({ id }: { id: string }) {
   const [a, setA] = useState<Audit | null>(null);
@@ -114,6 +115,8 @@ export default function ReviewApp({ id }: { id: string }) {
             </div>
           )}
         </section>
+
+        <LifeReview a={a} update={update} />
 
         {a.rooms.filter((r) => !r.skipped && (r.media.length || r.findings.length)).map((r) => (
           <RoomReview key={r.key} a={a} room={r} cat={cat} update={update} />

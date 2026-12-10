@@ -108,3 +108,29 @@ export async function deletePrefix(prefix: string) {
 
 export const blobEnabled = useBlob;
 export const blobAccess = access;
+
+// Total bytes stored (photos, videos, reports), for the admin dashboard.
+export async function storageBytes(): Promise<number> {
+  if (useBlob()) {
+    const { list } = await import("@vercel/blob");
+    let total = 0;
+    let cursor: string | undefined;
+    do {
+      const r = await list({ cursor, limit: 1000 });
+      for (const b of r.blobs) total += b.size || 0;
+      cursor = r.hasMore ? r.cursor : undefined;
+    } while (cursor);
+    return total;
+  }
+  async function walk(dir: string): Promise<number> {
+    let n = 0;
+    try {
+      for (const e of await fs.readdir(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        n += e.isDirectory() ? await walk(p) : (await fs.stat(p)).size;
+      }
+    } catch {}
+    return n;
+  }
+  return walk(LOCAL_ROOT);
+}

@@ -9,9 +9,11 @@ import { HOME_TYPES, TOILET_TYPES } from "@/lib/india";
 import { figureKey, shotsFor } from "@/lib/guides";
 import { RoomFigure, TestFigure, ToiletFigure } from "./Figures";
 import { VoiceField } from "./Voice";
+import LifeStep from "./LifeStep";
+import { canOT } from "@/lib/roles";
 
-type Step = 0 | 1 | 2 | 3;
-const STEPS = ["The visit", "Walking tests", "Rooms", "Send"];
+type Step = 0 | 1 | 2 | 3 | 4;
+const STEPS = ["The visit", "Walking tests", "Rooms", "Daily life", "Send"];
 
 export default function AuditApp({ id, role, blob }: { id: string; role: Role; blob: { enabled: boolean; access: "public" | "private" } }) {
   const [a, setA] = useState<Audit | null>(null);
@@ -76,7 +78,7 @@ export default function AuditApp({ id, role, blob }: { id: string; role: Role; b
       {locked && (
         <div className="card" style={{ marginBottom: 16, borderColor: "var(--teal)" }}>
           This audit is signed off by the OT. <Link href={`/report/${a.id}`}>Open the report</Link>
-          {role === "ot" && <> or <Link href={`/audit/${a.id}/review`}>go to review</Link></>}.
+          {canOT(role) && <> or <Link href={`/audit/${a.id}/review`}>go to review</Link></>}.
         </div>
       )}
 
@@ -84,7 +86,8 @@ export default function AuditApp({ id, role, blob }: { id: string; role: Role; b
         {step === 0 && <Details a={a} update={update} next={() => { setStep(1); scrollTo(0, 0); }} />}
         {step === 1 && <MobilityStep a={a} update={update} next={() => { setStep(2); scrollTo(0, 0); }} />}
         {step === 2 && <Rooms a={a} update={update} blob={blob} toast={setToast} next={() => { setStep(3); scrollTo(0, 0); }} />}
-        {step === 3 && <Analyse a={a} setA={setA} role={role} flush={() => saver.now(a)} toast={setToast} />}
+        {step === 3 && <LifeStep a={a} update={update} next={() => { setStep(4); scrollTo(0, 0); }} />}
+        {step === 4 && <Analyse a={a} setA={setA} role={role} flush={() => saver.now(a)} toast={setToast} />}
       </fieldset>
       </div>
       {toast && <div className="toast" role="status">{toast}</div>}
@@ -429,7 +432,7 @@ function Rooms({ a, update, blob, toast, next }: { a: Audit; update: Up; blob: {
         </div>
         <ActionBar>
           {nextRoom ? <button className="btn big grow-sm" onClick={() => open(nextRoom.key)}>Next room: {nextRoom.label}</button> : <span className="muted small grow">All rooms are done.</span>}
-          <button className={"btn big" + (nextRoom ? "" : " primary")} onClick={next}>Next: send</button>
+          <button className={"btn big" + (nextRoom ? "" : " primary")} onClick={next}>Next: daily life</button>
         </ActionBar>
       </section>
     );
@@ -585,7 +588,7 @@ function Analyse({ a, setA, role, flush, toast }: { a: Audit; setA: (a: Audit) =
         ) : (
           <div className="row">
             <button className="btn primary big" disabled={!rooms.length} onClick={() => run()}>{a.summary ? "Check all rooms again" : "Send to the OT"}</button>
-            {role === "ot" && <Link className="btn big" href={`/audit/${a.id}/review`}>Go to review</Link>}
+            {canOT(role) && <Link className="btn big" href={`/audit/${a.id}/review`}>Go to review</Link>}
           </div>
         )}
         {errs.length > 0 && <div className="card" style={{ borderColor: "var(--high)" }}>{errs.map((e) => <p key={e} style={{ color: "var(--high)" }}>{e}</p>)}</div>}

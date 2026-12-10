@@ -5,6 +5,8 @@ import Link from "next/link";
 import { api } from "@/lib/client";
 import type { AuditSummary, Role } from "@/lib/types";
 import { SEV_LABEL } from "@/lib/domain";
+import { canOT } from "@/lib/roles";
+import MyVisits from "./MyVisits";
 
 const STATUS = { draft: "In progress", review: "Waiting for OT", approved: "Signed off" } as const;
 
@@ -14,7 +16,7 @@ export default function Dashboard({ role, setup }: { role: Role; setup: { ai: bo
   const [err, setErr] = useState("");
   const [form, setForm] = useState({ elderName: "", area: "", auditor: "" });
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<"all" | "draft" | "review" | "approved">(role === "ot" ? "review" : "all");
+  const [filter, setFilter] = useState<"all" | "draft" | "review" | "approved">(canOT(role) ? "review" : "all");
 
   useEffect(() => {
     try { const s = localStorage.getItem("pe_auditor"); if (s) setForm((f) => ({ ...f, auditor: s })); } catch {}
@@ -50,8 +52,10 @@ export default function Dashboard({ role, setup }: { role: Role; setup: { ai: bo
         </div>
       )}
 
+      {role === "field" && <MyVisits />}
+
       <section className="panel stack">
-        <h1>{role === "ot" ? "Audits to review" : "Start a home visit"}</h1>
+        <h1>{canOT(role) ? "Audits to review" : "Start a home visit"}</h1>
         <form onSubmit={create} className="grid3" style={{ alignItems: "end" }}>
           <label className="f">Parent's name<input id="new-elder" type="text" value={form.elderName} onChange={(e) => setForm({ ...form, elderName: e.target.value })} placeholder="e.g. Lakshmi Rao" required /></label>
           <label className="f">Area<input id="new-area" type="text" value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder="e.g. Jayanagar" /></label>
@@ -84,7 +88,7 @@ export default function Dashboard({ role, setup }: { role: Role; setup: { ai: bo
             <span className="muted small nowrap">{a.findings} hazards</span>
             <div className="row" style={{ gap: 8 }}>
               {a.status !== "approved" && <Link className="btn" href={`/audit/${a.id}`}>{role === "field" ? "Continue" : "Open"}</Link>}
-              {role === "ot" && <Link className="btn primary" href={`/audit/${a.id}/review`}>{a.status === "approved" ? "Signed report" : "Review"}</Link>}
+              {canOT(role) && <Link className="btn primary" href={`/audit/${a.id}/review`}>{a.status === "approved" ? "Signed report" : "Review"}</Link>}
               {role === "field" && a.status === "approved" && <Link className="btn" href={`/report/${a.id}`}>Report</Link>}
             </div>
           </div>

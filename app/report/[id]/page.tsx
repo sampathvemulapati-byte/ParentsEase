@@ -6,6 +6,8 @@ import { readMobility, recommend, SEV_LABEL, SEV_ORDER, inr } from "@/lib/domain
 import Wordmark from "@/components/Wordmark";
 import Shot from "@/components/Shot";
 import PrintButton from "@/components/PrintButton";
+import { readLife, servicesFor, shownInReport, SERVICES } from "@/lib/needs";
+import { NeedIcon } from "@/components/LifeStep";
 import "./report.css";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +40,8 @@ export default async function Report({ params, searchParams }: { params: Promise
   const overall = a.summary?.overall || "medium";
   const date = (d: string) => new Date(d.length === 10 ? d + "T00:00:00" : d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
   const priced = [...rec.kits.map((k2) => k2.price), ...rec.extras.map((pid) => cat.products.find((p) => p.id === pid)?.price ?? null)];
+  const life = readLife(a).filter(shownInReport);
+  const svcPrice = (id: string) => cat.services?.find((x) => x.id === id)?.price ?? null;
   const total = priced.length && priced.every((p) => p != null) ? priced.reduce((s: number, p) => s + (p as number), 0) : null;
 
   return (
@@ -146,6 +150,31 @@ export default async function Report({ params, searchParams }: { params: Promise
             </tbody>
           </table>
           <p className="muted small">Installation by a ParentsEase-trained fitter. Prices include GST unless stated otherwise.</p>
+        </section>
+      )}
+
+      {life.length > 0 && (
+        <section className="rep-sec">
+          <h2>Day-to-day life at home</h2>
+          <p className="muted">From our conversation with you and your parent. ParentsEase can take these off your hands.</p>
+          <div className="life">
+            {life.map((r) => (
+              <article key={r.def.key} className={"life-item lv-" + r.level}>
+                <div className="life-ic"><NeedIcon k={r.def.key} size={30} /></div>
+                <div>
+                  <h3>{r.def.label}</h3>
+                  <p>{r.level === "help" ? r.def.helpMeans : r.def.watchMeans}{r.noticed.length ? ` We noticed: ${r.noticed.join("; ").toLowerCase()}.` : ""}</p>
+                  <ul className="svc">
+                    {servicesFor(r).map((sid) => {
+                      const sv = SERVICES.find((x) => x.id === sid)!;
+                      const pr = svcPrice(sid);
+                      return <li key={sid}><span><b>{sv.name}</b><span className="muted small"> · {sv.note}</span></span><span className="num">{pr != null ? `${inr(pr)} / ${sv.unit}` : "Ask us"}</span></li>;
+                    })}
+                  </ul>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
       )}
 

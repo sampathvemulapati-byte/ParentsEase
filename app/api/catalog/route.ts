@@ -33,6 +33,10 @@ export async function PUT(req: Request) {
       productIds: (k.productIds || []).map(String),
       price: num(k.price),
     })).filter((k) => k.id && k.name),
+    services: (Array.isArray(c.services) ? c.services : []).slice(0, 50).map((x) => ({
+      id: String(x.id).replace(/[^a-z0-9-]/g, "").slice(0, 40),
+      price: num(x.price),
+    })).filter((x) => x.id),
   };
   return json({ catalog: await saveCatalog(clean) });
 }
